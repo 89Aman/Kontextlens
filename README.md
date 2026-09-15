@@ -12,10 +12,14 @@ Capture coding intent, extract symbols with zero tokens, maintain an evolving de
 [![VS Code](https://img.shields.io/badge/VS%20Code-1.80%2B-007ACC?style=flat-square&logo=visual-studio-code)](https://code.visualstudio.com)
 [![Model Context Protocol](https://img.shields.io/badge/MCP-Compatible-brightgreen?style=flat-square)](https://modelcontextprotocol.io)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local-success?style=flat-square)](#-privacy--zero-cloud-guarantee)
+[![Status](https://img.shields.io/badge/Status-In%20Development%20%2F%20Unstable-orange?style=flat-square)](#)
 
 [Quick Start](#-quick-start) · [Architecture](#-architecture) · [Features](#-core-features) · [MCP Integration](#-mcp-integration) · [Commands](#-vs-code-commands)
 
 </div>
+
+> [!WARNING]
+> **Active Development & Unstable**: ContextLens is under active development. Graph schemas, extension APIs, and MCP endpoints are experimental and subject to breaking changes.
 
 ---
 
