@@ -2,7 +2,7 @@
 
 <img src="vscode-extension/resources/icon.png" alt="ContextLens" width="128" />
 
-# ContextLens Local Core
+# ContextLens
 
 **The 100% Local-First AI Context Engine & Persistent Knowledge Graph for VS Code.**
 
