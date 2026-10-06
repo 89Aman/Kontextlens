@@ -4,15 +4,32 @@ import { promisify } from 'util';
 
 const execAsync = promisify(exec);
 
+/**
+ * Represents git metadata and repository state captured for developer context.
+ */
 export interface GitContextData {
+  /** Current active git branch name, or null if outside git or detached. */
   branch: string | null;
+  /** Uncommitted working directory diff output. */
   diff: string | null;
+  /** Absolute path to the currently focused editor file. */
   activeFile: string | null;
+  /** Extracted TODO, FIXME, or HACK code markers from active document. */
   markers: string[];
+  /** Whether the workspace directory is a valid git repository. */
   isGitRepo: boolean;
 }
 
+/**
+ * Service for asynchronously inspecting local git status, diffs, and editor markers.
+ */
 export class GitContext {
+  /**
+   * Retrieves active git metadata, branch names, diffs, and inline code markers.
+   *
+   * @param workspaceRoot - Optional root directory override to inspect.
+   * @returns Promise resolving to GitContextData containing repository state.
+   */
   static async getContext(workspaceRoot?: string): Promise<GitContextData> {
     const workspaceFolders = vscode.workspace.workspaceFolders;
     if (!workspaceFolders || workspaceFolders.length === 0) {

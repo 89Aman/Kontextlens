@@ -5,7 +5,18 @@ import { GraphStore } from './graph/graphStore';
 import { GitContext } from './gitContext';
 import { NotificationService } from './NotificationService';
 
+/**
+ * Generates automated, structured Pull Request descriptions from the active
+ * development episode subgraph, mined decisions, and working tree git diff.
+ */
 export class PrGenerator {
+  /**
+   * Generates a GitHub PR markdown document from current episode context.
+   * Leverages BYOK Gemini if configured, or falls back to deterministic zero-token template.
+   * Copies the result to system clipboard and presents it beside the active editor.
+   *
+   * @returns Promise resolving when the generation and document presentation is complete.
+   */
   public static async generatePrDescription(): Promise<void> {
     const notifier = NotificationService.getInstance();
     const store = EpisodeStore.get();
