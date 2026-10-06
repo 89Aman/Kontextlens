@@ -38,19 +38,21 @@ Every coding session generates ephemeral context that AI tools (Cursor, Claude, 
 
 ---
 
+---
+
 ## ⚡ Quick Start
 
 ### 1. Install the Extension
-Download the latest `.vsix` bundle or package it directly from source:
+Download the latest `.vsix` bundle or compile directly from source:
 ```powershell
-# In repository root
+# From repository root:
 npm run package:vsix
 
-# Install into VS Code
-code --install-extension vscode-extension/contextlens-agent-1.0.3.vsix
+# Install directly into VS Code:
+code --install-extension vscode-extension/contextlens-agent-1.2.0.vsix
 ```
 
-### 2. Auto-Setup MCP in Your AI Clients
+### 2. Auto-Setup MCP in AI Clients
 Open VS Code Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and run:
 ```text
 ContextLens: Auto-Setup MCP in AI Clients
@@ -58,125 +60,194 @@ ContextLens: Auto-Setup MCP in AI Clients
 This automatically configures:
 - **Cursor Workspace:** `<workspaceRoot>/.cursor/mcp.json`
 - **Cursor Global:** `~/.cursor/mcp.json`
-- **Claude Desktop:** `%APPDATA%\Claude\claude_desktop_config.json` (or macOS equivalent)
-- **Agent Rules:** Injects prompt directives into `.cursorrules` and `CLAUDE.md`.
+- **Claude Desktop:** `%APPDATA%\Claude\claude_desktop_config.json` (Windows) or `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
+- **Agent Memory Directives:** Appends contextual decision-logging instructions into `.cursorrules` and `CLAUDE.md`.
 
 ---
 
-## 🏗️ Architecture
+## 🏗️ Architecture & Data Flow
 
-```text
-  Developer Actions (Save, Edit, Git Commit)
-                    │
-                    ▼
-     Pass 1 Deterministic Extractor (0 tokens, <5ms)
-   ┌───────────────────────────────────────────────┐
-   │ • Regex/AST multi-language parser             │
-   │ • Intent tags: WHY:, DECISION:, NOTE:, ARCH:  │
-   │ • Git commit body rationale extractor         │
-   └───────────────────────┬───────────────────────┘
-                           ▼
-              Local Knowledge Graph (.contextlens/)
-   ┌───────────────────────────────────────────────┐
-   │ graph.json (Files, Decisions, Active Episode) │
-   │ archive/<id>.json (Compacted leaf symbols)    │
-   └───────────────┬───────────────────────────────┘
-                   │
-         ┌─────────┴────────────────────────┐
-         ▼                                  ▼
-   Embedded MCP Server              One-Click PR Generator
- (127.0.0.1:3012 / stdio)        (Offline or BYOK Gemini)
-         │                                  │
-         ▼                                  ▼
-Cursor / Claude / Antigravity       Formatted GitHub PR Body
+```mermaid
+flowchart TD
+    subgraph Editor ["VS Code IDE & File System"]
+        A[Developer Edits / Saves] -->|File Save Event| B(Pass 1 Deterministic Extractor)
+        G[Git Commits / Diff] -->|Commit & HEAD Watchers| B
+        C[Intent Comments\nWHY: / DECISION:] --> B
+    end
+
+    subgraph Extractor ["Pass 1 Deterministic Engine (<5ms, 0 Tokens)"]
+        B --> D[AST & Regex Symbol Parser\nTS, JS, Py, Go, Rust, Java, C#]
+        B --> E[Commit Body Decision Miner]
+    end
+
+    subgraph Storage ["Local On-Disk Storage (.contextlens/)"]
+        D --> F[Active Graph: graph.json\nNodes, Edges, Decisions]
+        E --> F
+        F -->|Episode Close| H[Compaction Archive\narchive/episodeId.json]
+    end
+
+    subgraph Consumers ["External AI Consumers & Interfaces"]
+        F --> I[Embedded MCP Server\n127.0.0.1:3012 / stdio bridge]
+        F --> J[One-Click PR Generator\nOffline Markdown / BYOK Gemini]
+        I --> K[Cursor IDE]
+        I --> L[Claude Desktop]
+        I --> M[Antigravity / Custom Agents]
+    end
 ```
 
 ---
 
-## ✨ Core Features
+## ✨ Core Features & Engine Capabilities
 
-### 1. Local Workspace Knowledge Graph
-All data is stored inside `.contextlens/` at your workspace root:
-- `graph.json`: Nodes (`file`, `symbol`, `decision`, `commit`, `episode`) and weighted edges (`EXTRACTED` = 1.0, `AI_INFERRED` = 0.8).
-- `episodes.json`: Workspace work sessions and file save timelines.
-- `archive/`: Archived leaf symbols for closed episodes.
-
-### 2. Zero-Token Deterministic Extractor
-The Pass 1 engine parses modified files instantaneously on save without sending any code to an LLM:
-- **Supported Languages:** TypeScript, JavaScript, Python, Go, Rust, Java.
-- **Extracted Symbols:** Functions, methods, classes, interfaces, structs, types.
-- **Intent Comment Mining:** Annotate your code with intent comments:
+### 1. Deterministic Pass 1 Symbol Extractor (Zero-Token, <5ms)
+ContextLens extracts critical code entities instantaneously upon file save without executing expensive LLM passes:
+- **Supported Languages:**
+  - **TypeScript & JavaScript** (`.ts`, `.tsx`, `.js`, `.jsx`): Functions, arrow functions, classes, interfaces, type aliases.
+  - **Python** (`.py`): Synchronous and async `def` functions, `class` declarations.
+  - **Go** (`.go`): Functions, receiver methods, `struct` and `interface` type declarations.
+  - **Rust** (`.rs`): `fn`, `pub fn`, `struct`, `enum`, `trait` definitions.
+  - **Java & C#** (`.java`, `.cs`): Methods, properties, and `class` definitions.
+- **Passive Intent Mining:** Automatically discovers architectural rationale from structured comment tags:
   ```typescript
-  // WHY: Debounce autosave to prevent disk thrashing during rapid edits
-  // DECISION: Cache token validation in memory with 30s TTL
+  // WHY: Debounce save watcher by 500ms to eliminate disk thrashing during rapid keystrokes
+  // DECISION: Prefer AST deterministic parsing over dynamic imports to avoid side-effects
+  // NOTE: Token rotation grace period allows seamless in-flight JSON-RPC handshakes
   ```
-  ContextLens automatically converts these comments into first-class `decision` nodes in the active graph.
-- **Commit Body Mining:** Paragraphs written in commit messages (line 3+) are automatically linked as decision nodes to the commit and episode.
+  *Recognized tags:* `WHY:`, `DECISION:`, `NOTE:`, `REFACTOR:`, `ARCH:`, `FIX:`
+- **Git Commit Mining:** Explanatory commit bodies (line 3 and beyond) are automatically linked as first-class `decision` nodes attached to the commit and active episode.
 
-### 3. Two-Tier Graph Compaction
-As your project grows across dozens of episodes, active `graph.json` stays lean and under 100 KB:
-- When an episode closes, detailed `sym:*` (symbol) nodes are pruned from `graph.json` and archived in `.contextlens/archive/<episodeId>.json`.
-- High-level `file`, `decision`, and `episode` summary nodes remain in `graph.json` for fast semantic retrieval.
+### 2. Two-Tier Local Knowledge Graph
+All contextual state is stored in `<workspaceRoot>/.contextlens/` (automatically gitignored):
+- **Active Graph (`.contextlens/graph.json`):** Tracks active `file`, `symbol`, `decision`, `commit`, and `episode` nodes alongside weighted relation edges (`EXTRACTED` = 1.0, `INFERRED` = 0.8).
+- **Two-Tier Compaction Engine:** When an episode is closed, granular leaf symbol nodes (`sym:*`) are pruned and archived into `.contextlens/archive/<episodeId>.json`. High-level `decision`, `file`, and `episode` entities remain in the active graph, keeping `graph.json` under 100 KB across hundreds of sessions.
 
-### 4. Embedded MCP Server
-ContextLens runs an embedded Model Context Protocol (MCP) server on port `3012` with rotating authentication tokens and rate limiting:
-- `contextlens_get_graph`: Lets external AI clients inspect the active episode's subgraph or project graph.
-- `contextlens_log_decision`: Allows external AI agents to record design decisions directly into the graph.
-- `contextlens_status`: Returns current episode metadata and active file count.
-- `contextlens_explain_diff`: Analyzes active changes against the workspace state.
+### 3. Universal Model Context Protocol (MCP) Server
+Runs locally on `http://127.0.0.1:3012` with an accompanying zero-latency stdio bridge (`mcp-bridge.js`):
+- **Security Infrastructure:** Rotating cryptographic token authentication (`.mcp-secret.json`), per-client identity tracking, request payload size limits, and rate-limiting buckets (standard vs. expensive operations).
+- **Privacy & Redaction:** Built-in pattern and entropy filter (`redaction.ts`) automatically strips API keys, bearer tokens, private keys, and passwords before logging or exposing context.
 
-### 5. One-Click PR Generation
-Generate comprehensive pull request descriptions with a single command:
-1. Run `ContextLens: Generate PR from Graph` in the Command Palette.
-2. ContextLens aggregates modified files, extracted symbols, mined decisions, and commit history.
-3. Formats a structured PR summary (copied to clipboard and opened in a Markdown tab).
-4. Supports offline deterministic generation or optional BYOK Gemini enhancement (`contextlens.apiKey`).
+---
+
+## 🛠️ Complete MCP Tool Reference
+
+External AI agents (Cursor, Claude, Antigravity) interact with ContextLens through 10 dedicated MCP tools:
+
+| MCP Tool Name | Category | Permissions | Description & Capabilities |
+| :--- | :---: | :---: | :--- |
+| `contextlens_get_graph` | `memory` | `READ` | Retrieve knowledge graph nodes and edges. Supports `scope: "episode"` (active subgraph) or `scope: "project"` (full graph). |
+| `contextlens_log_decision` | `memory` | `WRITE` | Record technical decisions, rationales, and rejected alternatives directly into the persistent graph. |
+| `get_status` | `status` | `READ` | Return connection status, active project ID, active episode, tracking state (active/paused), and auth status. |
+| `start_episode` | `episode` | `WRITE` | Initialize a new tracking episode with a custom label (e.g. `"Refactor Auth Service"`). |
+| `close_episode` | `episode` | `WRITE` | Finalize active episode, trigger two-tier symbol compaction, and archive session details. |
+| `get_episode_details` | `episode` | `READ` | Retrieve detailed metadata for a specific episode UUID including full AI activity logs and modified files. |
+| `get_recent_episodes` | `episode` | `READ` | List recent coding episodes with status, branch names, and timestamps. |
+| `log_ai_call` | `ai` | `WRITE`, `AI` | Log an AI prompt, response, model name, and intent tag. Automatically attaches git branch and diff snapshots. |
+| `explain_diff` | `git` | `READ`, `AI` | Request an AI analysis of uncommitted working tree diffs, identifying potential risks and suggested checks. |
+| `search_context` | `search` | `SEARCH` | Query past episodes and AI interactions using fast substring `text` search or vector `semantic` similarity search. |
+
+---
+
+## 📦 MCP Resources & Prompt Templates
+
+### Built-in MCP Resources
+- `workspace://current` — Workspace structure and current configuration.
+- `git://diff` — Live git diff of uncommitted changes.
+- `episodes://list` — Catalogue of recent tracking episodes.
+- `diagnostics://active` — Active VS Code editor problem markers, warnings, and errors.
+- `symbols://index` — Repository-wide extracted symbol manifest.
+
+### Built-in MCP Prompts
+- `explain_diff`: Structured prompt asking the AI to summarize intent, analyze diffs, and assess architectural risk.
+- `review_code`: In-depth code review prompt focusing on maintainability, edge cases, performance, and security.
+- `generate_tests`: Generates unit test suites covering happy paths, edge cases, and mocks.
+- `security_audit`: Audits code or configurations against OWASP Top 10 vulnerabilities.
+- `summarize_episode`: Generates an executive technical summary of a developer session.
+
+---
+
+## ⌨️ VS Code Commands & Keybindings
+
+| Command Identifier | Title in Command Palette | Default Shortcut | Description |
+| :--- | :--- | :---: | :--- |
+| `contextlens.newEpisode` | **ContextLens: New Episode** | `Ctrl + Alt + N` | Start a new contextual work episode |
+| `contextlens.closeEpisode` | **ContextLens: Close Episode** | `Ctrl + Alt + X` | Close the active episode and compact symbols |
+| `contextlens.pauseCapture` | **ContextLens: Pause / Resume Capture** | — | Temporarily suspend file save and commit tracking |
+| `contextlens.generatePrFromGraph` | **ContextLens: Generate PR from Graph** | — | Generate formatted GitHub PR markdown from graph |
+| `contextlens.autoSetupMcp` | **ContextLens: Auto-Setup MCP in AI Clients** | — | Configure Cursor, Claude Desktop, and agent rules |
+| `contextlens.copyMcpConfig` | **ContextLens: Copy MCP Configuration** | — | Copy stdio bridge JSON snippet to clipboard |
+| `contextlens.installAgentRules` | **ContextLens: Install Agent Memory Directives** | — | Inject memory directives into `.cursorrules` / `CLAUDE.md` |
+| `contextlens.explainDiff` | **ContextLens: Explain Diff** | — | Audit and explain uncommitted working tree diff |
+| `contextlens.summarizeBranch` | **ContextLens: Summarize Branch** | — | Generate branch-level progress summary |
+| `contextlens.logExternalCall` | **ContextLens: Log External AI Call** | — | Manually log web chats (ChatGPT, Claude web) to active episode |
+| `contextlens.configureProvider` | **ContextLens: Configure AI Provider** | — | Select LLM provider (Gemini, OpenAI, Anthropic, or Server) |
+| `contextlens.openDashboard` | **ContextLens: Open Dashboard** | — | Open web dashboard for active project |
+| `contextlens.reconnectProject` | **ContextLens: Reconnect Project** | — | Flush local cache and re-resolve project bindings |
+| `contextlens.signIn` / `signOut` | **ContextLens: Sign In / Sign Out** | — | Manage Firebase dashboard authentication |
+
+---
+
+## ⚙️ Configuration Settings
+
+Configure ContextLens behaviors through standard VS Code Settings (`Ctrl+,`):
+
+```json
+{
+  // BYOK API key for PR generation and AI operations (Gemini / OpenAI)
+  "contextlens.apiKey": "",
+
+  // Preferred AI provider for PR generation ("gemini", "openai", "none")
+  "contextlens.aiProvider": "gemini",
+
+  // Enable global keyboard shortcuts (Ctrl+Alt+N, Ctrl+Alt+X)
+  "contextlens.enableShortcuts": true,
+
+  // Remote backend API URL for team sync & dashboard inspection
+  "contextlens.apiUrl": "https://us-central1-contextlens-backend-001.cloudfunctions.net/api",
+
+  // Proactive token refresh interval in minutes (5–55)
+  "contextlens.tokenRefreshMinutes": 45
+}
+```
+
+---
+
+## 🧪 Testing, Quality & Packaging
+
+### Running Verification Locally
+ContextLens maintains a comprehensive automated test suite with **89%+ verified line coverage**:
+
+```bash
+# Install root and workspace dependencies:
+npm ci
+
+# Run type checking across TypeScript configurations:
+npm --prefix vscode-extension run test-compile
+
+# Run unit tests with c8 code coverage:
+npm run test:coverage
+
+# Compile Webpack production bundle:
+npm run package
+
+# Build production VSIX package:
+npm run package:vsix
+```
+
+### Continuous Integration (GitHub Actions)
+Every pull request and push to `main` and `dev` runs through automated GitHub Actions pipelines:
+- **Typecheck & Unit Tests:** Full coverage and compilation check.
+- **MCP Bridge Smoke Test:** Verifies stdio JSON-RPC handshake with timeout bounds.
+- **Secret Scanning:** Automated `gitleaks` verification.
+- **Artifact Generation:** Automatically uploads coverage reports and `.vsix` packages.
 
 ---
 
 ## 🔒 Privacy & Zero-Cloud Guarantee
 
-ContextLens Local Core is built on strict local-first principles:
-- **No telemetry by default.**
-- **No cloud dependencies or mandatory user accounts.**
-- **`.contextlens/` is automatically added to `.gitignore`.**
-- **All MCP bindings listen strictly on `127.0.0.1`.**
-
----
-
-## ⌨️ VS Code Commands
-
-| Command | Title | Description |
-|---|---|---|
-| `contextlens.generatePrFromGraph` | **Generate PR from Graph** | Builds markdown PR description from active episode subgraph |
-| `contextlens.autoSetupMcp` | **Auto-Setup MCP in AI Clients** | Configures Cursor, Claude Desktop, and agent rules |
-| `contextlens.installAgentRules` | **Install Agent Memory Directives** | Writes directives to `.cursorrules` and `CLAUDE.md` |
-| `contextlens.newEpisode` | **New Episode** | Starts a new contextual work session |
-| `contextlens.closeEpisode` | **Close Episode** | Finalizes session and compacts symbols to archive |
-| `contextlens.quickStatus` | **Quick Status** | Displays active episode and graph summary in status bar |
-
----
-
-## 🛠️ Development & Building
-
-```powershell
-# Clone the repository
-git clone https://github.com/Noventra-Labs/ContextLens.git
-cd ContextLens
-
-# Install dependencies in vscode-extension
-cd vscode-extension
-npm install
-
-# Run unit test suite (38 passing tests)
-npm run test:unit
-
-# Build extension with Webpack
-npm run compile
-
-# Package production VSIX (61 KB)
-npx @vscode/vsce package --no-dependencies
-```
+1. **100% Local-First Operation:** All core functionality (graph storage, symbol extraction, intent mining, MCP server, offline PR generation) runs completely offline without accounts.
+2. **Zero Involuntary Cloud Sync:** Source code and diffs never leave the local environment unless cloud sync is explicitly enabled.
+3. **Local Loopback MCP:** The helper server strictly binds to `127.0.0.1` and authenticates requests via rotating bearer tokens.
+4. **Credential Redaction:** The redaction pipeline scrubs high-entropy tokens, passwords, and API keys before they can enter graph metadata or logs.
 
 ---
 
