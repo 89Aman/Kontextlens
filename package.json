@@ -20,6 +20,7 @@
     "compile": "npm --prefix vscode-extension run compile",
     "watch": "npm --prefix vscode-extension run watch",
     "test": "npm --prefix vscode-extension run test:unit",
+    "test:coverage": "npm --prefix vscode-extension run test:coverage",
     "package": "npm --prefix vscode-extension run package",
     "package:vsix": "cd vscode-extension && npx --yes @vscode/vsce package --no-dependencies",
     "bump:patch": "node scripts/bump.js patch",

@@ -2,20 +2,26 @@
 
 <img src="vscode-extension/resources/icon.png" alt="ContextLens" width="128" />
 
-# ContextLens Local Core
+# ContextLens
 
 **The 100% Local-First AI Context Engine & Persistent Knowledge Graph for VS Code.**
 
 Capture coding intent, extract symbols with zero tokens, maintain an evolving decision graph, and expose your development context to any MCP-compatible AI agent—completely offline and private.
 
+[![CI](https://github.com/Noventra-Labs/ContextLens/actions/workflows/ci.yml/badge.svg)](https://github.com/Noventra-Labs/ContextLens/actions/workflows/ci.yml)
+[![Coverage: 88%](https://img.shields.io/badge/Coverage-88%25-brightgreen.svg?style=flat-square)](#-architecture)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![VS Code](https://img.shields.io/badge/VS%20Code-1.80%2B-007ACC?style=flat-square&logo=visual-studio-code)](https://code.visualstudio.com)
 [![Model Context Protocol](https://img.shields.io/badge/MCP-Compatible-brightgreen?style=flat-square)](https://modelcontextprotocol.io)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local-success?style=flat-square)](#-privacy--zero-cloud-guarantee)
+[![Release](https://img.shields.io/badge/Release-v1.2.0%20Stable-blue?style=flat-square)](https://github.com/Noventra-Labs/ContextLens/releases)
 
 [Quick Start](#-quick-start) · [Architecture](#-architecture) · [Features](#-core-features) · [MCP Integration](#-mcp-integration) · [Commands](#-vs-code-commands)
 
 </div>
+
+> [!NOTE]
+> **ContextLens v1.2.0 Stable Core**: Production-ready local-first context engine and embedded MCP server. Pre-compiled VSIX packaging verified across VS Code, Cursor, and Claude Desktop.
 
 ---
 

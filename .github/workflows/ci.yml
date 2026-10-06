@@ -2,13 +2,17 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/*]
+    branches: [main, dev, 'feat/**', 'fix/**']
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   extension:
@@ -21,14 +25,10 @@ jobs:
         with:
           node-version: 20.x
           cache: 'npm'
-          cache-dependency-path: |
-            package-lock.json
-            vscode-extension/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        run: |
-          npm ci
-          npm --prefix vscode-extension ci
+        run: npm ci
 
       - name: Typecheck
         working-directory: vscode-extension
@@ -36,8 +36,16 @@ jobs:
           npx tsc --noEmit -p tsconfig.json
           npx tsc --noEmit -p tsconfig.test.json
 
-      - name: MCP unit tests (mocha)
-        run: npm test
+      - name: MCP unit tests & code coverage
+        run: npm run test:coverage
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: code-coverage-report
+          path: vscode-extension/coverage/
+          retention-days: 14
 
       - name: Webpack production build
         run: npm run package

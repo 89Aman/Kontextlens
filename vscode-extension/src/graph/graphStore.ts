@@ -1,34 +1,69 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+/**
+ * Represents allowable node types in the local-first context graph.
+ */
 export type NodeType = 'file' | 'symbol' | 'decision' | 'concept' | 'commit' | 'episode';
+
+/**
+ * Extraction confidence tier for relations in the knowledge graph.
+ */
 export type EdgeConfidence = 'EXTRACTED' | 'INFERRED' | 'AMBIGUOUS';
 
+/**
+ * A persistent entity node within the repository's knowledge graph.
+ */
 export interface GraphNode {
+  /** Unique entity identifier (e.g. "file:src/index.ts", "sym:auth#login"). */
   id: string;
+  /** Human-readable display label for graph visualization. */
   label: string;
+  /** High-level classification of the entity. */
   type: NodeType;
+  /** Associated development episode ID during which this entity was touched. */
   sourceEpisode?: string;
+  /** Key-value metadata dictionary attached to this node. */
   metadata?: Record<string, any>;
+  /** Unix timestamp in milliseconds when this node was logged. */
   timestamp: number;
 }
 
+/**
+ * A directed relation edge connecting two entities in the knowledge graph.
+ */
 export interface GraphEdge {
+  /** Source node identifier. */
   source: string;
+  /** Target node identifier. */
   target: string;
+  /** Semantic relationship descriptor (e.g. "modifies", "defines", "decided"). */
   relation: string;
+  /** Origin confidence classification. */
   confidence: EdgeConfidence;
+  /** Numeric confidence score ranging from 0.0 to 1.0. */
   confidenceScore: number;
+  /** Associated development episode ID. */
   sourceEpisode?: string;
 }
 
+/**
+ * Serializable JSON schema for the entire on-disk knowledge graph.
+ */
 export interface ProjectGraph {
+  /** Schema version string. */
   version: string;
+  /** Unix timestamp in milliseconds of last disk synchronization. */
   updatedAt: number;
+  /** Collection of graph nodes. */
   nodes: GraphNode[];
+  /** Collection of graph edges. */
   edges: GraphEdge[];
 }
 
+/**
+ * Local file-backed storage manager for the repository's knowledge graph (.contextlens/graph.json).
+ */
 export class GraphStore {
   private static instances = new Map<string, GraphStore>();
   private graphPath: string;
@@ -47,6 +82,12 @@ export class GraphStore {
     this.load();
   }
 
+  /**
+   * Retrieves or initializes the singleton GraphStore for a given workspace root.
+   *
+   * @param workspaceRoot - Path to the active workspace folder.
+   * @returns GraphStore instance for this workspace.
+   */
   public static get(workspaceRoot: string): GraphStore {
     let instance = this.instances.get(workspaceRoot);
     if (!instance) {
@@ -56,6 +97,9 @@ export class GraphStore {
     return instance;
   }
 
+  /**
+   * Clears all cached in-memory GraphStore instances.
+   */
   public static clearInstances(): void {
     this.instances.clear();
   }

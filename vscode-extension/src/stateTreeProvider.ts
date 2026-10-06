@@ -2,6 +2,10 @@ import * as vscode from 'vscode';
 import { EpisodeStore } from './episodeStore';
 import { GitContext } from './gitContext';
 
+/**
+ * TreeDataProvider that powers the ContextLens sidebar view in VS Code,
+ * rendering the current episode status, branch context, active nodes, and authentication state.
+ */
 export class StateTreeProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
   private _onDidChangeTreeData: vscode.EventEmitter<vscode.TreeItem | undefined | null | void> = new vscode.EventEmitter<vscode.TreeItem | undefined | null | void>();
   readonly onDidChangeTreeData: vscode.Event<vscode.TreeItem | undefined | null | void> = this._onDidChangeTreeData.event;
@@ -12,14 +16,29 @@ export class StateTreeProvider implements vscode.TreeDataProvider<vscode.TreeIte
     });
   }
 
+  /**
+   * Refreshes the sidebar tree view when episode or workspace data changes.
+   */
   refresh(): void {
     this._onDidChangeTreeData.fire();
   }
 
+  /**
+   * Resolves a TreeItem representation for display in the VS Code sidebar.
+   *
+   * @param element - The TreeItem to resolve.
+   * @returns The resolved TreeItem.
+   */
   getTreeItem(element: vscode.TreeItem): vscode.TreeItem {
     return element;
   }
 
+  /**
+   * Computes the hierarchical children items displayed in the ContextLens sidebar.
+   *
+   * @param element - Optional parent element when drilling into nodes.
+   * @returns Promise resolving to the list of TreeItems for the current level.
+   */
   async getChildren(element?: vscode.TreeItem): Promise<vscode.TreeItem[]> {
     if (element) {
       return [];

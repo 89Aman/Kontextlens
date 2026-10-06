@@ -31,6 +31,12 @@ const tokenManager = new TokenManager();
 const clientTracker = new ClientIdentityTracker();
 const rateLimiter = new RateLimiter();
 
+/**
+ * Retrieves the active cryptographically secure authentication secret token
+ * for client authorization against the local MCP server.
+ *
+ * @returns The active bearer token string, or empty string if uninitialized.
+ */
 export function getMcpSecret(): string {
   return tokenManager.getToken() || '';
 }
@@ -192,6 +198,11 @@ async function handleLegacy(
   return { status: 404, body: { error: 'Not Found', requestId } };
 }
 
+/**
+ * Boots the embedded Model Context Protocol (MCP) HTTP server on 127.0.0.1:3012,
+ * initializes rotating security tokens, registers tools, resources, and prompts,
+ * and handles inbound client JSON-RPC and REST requests from AI assistants.
+ */
 export function startMcpServer() {
   if (server) return;
 
@@ -246,6 +257,10 @@ export function startMcpServer() {
   });
 }
 
+/**
+ * Gracefully terminates the running MCP HTTP server, shuts down token rotation,
+ * flushes rate-limiter caches, and securely deletes the on-disk secret bridge file.
+ */
 export function stopMcpServer() {
   // Stop token rotation
   tokenManager.stop();
