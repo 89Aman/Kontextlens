@@ -206,9 +206,9 @@ export class Pass1Extractor {
     const subject = lines[0] || 'Commit';
 
     const commitHash = createHash('md5')
-      .update(`${subject}::${now}`)
+      .update(`${subject}:${commitMessage.trim()}`)
       .digest('hex')
-      .slice(0, 8);
+      .slice(0, 12);
     const commitId = `commit:${commitHash}`;
 
     nodes.push({

@@ -199,14 +199,9 @@ export class GraphStore {
 
     const existing = this.nodeMap.get(sanitizedNode.id);
     if (existing) {
-      const merged: GraphNode = {
-        ...existing,
-        ...sanitizedNode,
+      Object.assign(existing, sanitizedNode, {
         metadata: { ...existing.metadata, ...sanitizedNode.metadata }
-      };
-      this.nodeMap.set(sanitizedNode.id, merged);
-      const idx = this.graph.nodes.findIndex(n => n.id === sanitizedNode.id);
-      if (idx >= 0) this.graph.nodes[idx] = merged;
+      });
     } else {
       this.nodeMap.set(sanitizedNode.id, sanitizedNode);
       this.graph.nodes.push(sanitizedNode);

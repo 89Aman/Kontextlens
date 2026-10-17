@@ -85,13 +85,15 @@ export class GitContext {
     const editor = vscode.window.activeTextEditor;
     if (editor) {
       activeFile = editor.document.uri.fsPath;
-      const text = editor.document.getText();
-      const lines = text.split('\n');
-      lines.forEach((line, index) => {
-        if (/(TODO|FIXME|HACK)/.test(line)) {
-          markers.push(`Line ${index + 1}: ${line.trim()}`);
-        }
-      });
+      if (editor.document.lineCount < 5000) {
+        const text = editor.document.getText();
+        const lines = text.split('\n');
+        lines.forEach((line, index) => {
+          if (/(TODO|FIXME|HACK)/.test(line)) {
+            markers.push(`Line ${index + 1}: ${line.trim()}`);
+          }
+        });
+      }
     }
 
     return {

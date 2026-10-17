@@ -39,7 +39,7 @@ export class ContextLensStatusBar {
 
     const elapsed = EpisodeStore.get().getElapsedTime() || '';
     const elapsedSuffix = elapsed ? ` (${elapsed})` : '';
-    this.statusBarItem.text = `$(lens) ContextLens: ${ep.name}${elapsedSuffix}${pausedSuffix}`;
+    this.statusBarItem.text = `$(eye) ContextLens: ${ep.name}${elapsedSuffix}${pausedSuffix}`;
     this.statusBarItem.tooltip = `Active Episode: "${ep.name}" on branch "${ep.branchName}"\nFiles changed: ${ep.changedFiles.length}\nClick for options.`;
     this.statusBarItem.color = undefined;
     this.statusBarItem.show();

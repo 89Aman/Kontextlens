@@ -36,6 +36,7 @@ export class EpisodeStore {
   private activeEpisodes: Record<string, Episode> = {};
   private projectIds: Record<string, string> = {};
   private projectNames: Record<string, string> = {};
+  private episodeHistories: Record<string, any[]> = {};
   private onDidChangeEmitter = new vscode.EventEmitter<void>();
   public readonly onDidChange = this.onDidChangeEmitter.event;
 
@@ -91,6 +92,10 @@ export class EpisodeStore {
           data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
         } catch {}
       }
+      if (!Array.isArray(data.history)) data.history = [];
+      if (this.episodeHistories[root]) {
+        data.history = this.episodeHistories[root];
+      }
       data.activeEpisode = this.activeEpisodes[root] || null;
       data.updatedAt = Date.now();
       fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
@@ -100,26 +105,10 @@ export class EpisodeStore {
   }
 
   private appendEpisodeHistory(root: string, ep: Episode): void {
-    try {
-      const dir = path.join(root, '.contextlens');
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      const filePath = path.join(dir, 'episodes.json');
-      let data: any = { activeEpisode: null, history: [] };
-      if (fs.existsSync(filePath)) {
-        try {
-          data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-        } catch {}
-      }
-      if (!Array.isArray(data.history)) data.history = [];
-      data.history.push({ ...ep, closedAt: Date.now(), status: 'closed' });
-      data.activeEpisode = null;
-      data.updatedAt = Date.now();
-      fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
-    } catch (err) {
-      console.error('[ContextLens] Failed to append episode history:', err);
+    if (!this.episodeHistories[root]) {
+      this.episodeHistories[root] = this.getLocalEpisodes(root).history;
     }
+    this.episodeHistories[root].push({ ...ep, closedAt: Date.now(), status: 'closed' });
   }
 
   private save(workspaceRoot?: string) {
@@ -164,18 +153,28 @@ export class EpisodeStore {
     const root = workspaceRoot || this.getActiveWorkspaceRoot();
     if (!root) return { activeEpisode: null, history: [] };
 
+    if (this.episodeHistories[root]) {
+      return {
+        activeEpisode: this.activeEpisodes[root] || null,
+        history: this.episodeHistories[root],
+      };
+    }
+
     try {
       const filePath = path.join(root, '.contextlens', 'episodes.json');
       if (fs.existsSync(filePath)) {
         const raw = fs.readFileSync(filePath, 'utf8');
         const parsed = JSON.parse(raw);
+        const history = Array.isArray(parsed.history) ? parsed.history : [];
+        this.episodeHistories[root] = history;
         return {
           activeEpisode: this.activeEpisodes[root] || parsed.activeEpisode || null,
-          history: Array.isArray(parsed.history) ? parsed.history : [],
+          history,
         };
       }
     } catch {}
 
+    this.episodeHistories[root] = [];
     return {
       activeEpisode: this.activeEpisodes[root] || null,
       history: [],
@@ -345,16 +344,18 @@ export class EpisodeStore {
     const root = workspaceRoot || this.getActiveWorkspaceRoot();
     if (!root) return;
     const ep = this.activeEpisodes[root];
-    if (ep && !ep.changedFiles.includes(filePath)) {
-      ep.changedFiles.push(filePath);
+    if (!ep) return;
+
+    const relPath = (path.isAbsolute(filePath) ? path.relative(root, filePath) : filePath).replace(/\\/g, '/');
+    if (relPath && !relPath.startsWith('..') && !path.isAbsolute(relPath) && !ep.changedFiles.includes(relPath)) {
+      ep.changedFiles.push(relPath);
       ep.lastActivityAt = Date.now();
 
-      const relativePath = path.isAbsolute(filePath) ? path.relative(root, filePath) : filePath;
       const graphStore = GraphStore.get(root);
-      const fileNodeId = `file:${relativePath}`;
+      const fileNodeId = `file:${relPath}`;
       graphStore.addNode({
         id: fileNodeId,
-        label: relativePath,
+        label: relPath,
         type: 'file',
         sourceEpisode: ep.id,
         timestamp: Date.now()

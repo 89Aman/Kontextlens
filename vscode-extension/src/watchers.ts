@@ -1,11 +1,15 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
+import { exec } from 'child_process';
+import { promisify } from 'util';
 import { GitContext } from './gitContext';
 import { EpisodeStore } from './episodeStore';
 import { EventDeduplicator } from './EventDeduplicator';
 import { GraphStore } from './graph/graphStore';
 import { Pass1Extractor } from './graph/extractor';
+
+const execAsync = promisify(exec);
 
 export interface WatcherDeps {
   context: vscode.ExtensionContext;
@@ -66,13 +70,47 @@ export async function startWatchers(
   startStaleEpisodeDetector(deps);
 }
 
+function watchGitFile(filePath: string, onChange: () => void): vscode.Disposable {
+  let watcher: fs.FSWatcher | null = null;
+  let disposed = false;
+  const arm = () => {
+    if (disposed || !fs.existsSync(filePath)) return;
+    try {
+      watcher?.close();
+      watcher = fs.watch(filePath, (eventType) => {
+        onChange();
+        if (eventType === 'rename') {
+          setTimeout(arm, 50); // Re-bind after atomic git lock rename
+        }
+      });
+      watcher.on('error', () => {
+        watcher?.close();
+        if (!disposed) {
+          setTimeout(arm, 100);
+        }
+      });
+    } catch {
+      // Ignore transient git lock errors
+    }
+  };
+  arm();
+  return {
+    dispose: () => {
+      disposed = true;
+      try {
+        watcher?.close();
+      } catch {}
+    }
+  };
+}
+
 // ─── WATCHER 1: BRANCH ────────────────────────────────────
 
 function watchBranch(gitDir: string, workspaceRoot: string, deps: WatcherDeps): void {
   const headFile = path.join(gitDir, 'HEAD');
   if (!fs.existsSync(headFile)) return;
 
-  const watcher = fs.watch(headFile, () => {
+  const subscription = watchGitFile(headFile, () => {
     if (branchCooldowns[workspaceRoot]) return;
     branchCooldowns[workspaceRoot] = true;
 
@@ -106,9 +144,7 @@ function watchBranch(gitDir: string, workspaceRoot: string, deps: WatcherDeps): 
     }, 2000);
   });
 
-  deps.context.subscriptions.push({
-    dispose: () => watcher.close()
-  });
+  deps.context.subscriptions.push(subscription);
 }
 
 // ─── WATCHER 2: COMMITS ───────────────────────────────────
@@ -121,7 +157,7 @@ function watchCommits(gitDir: string, workspaceRoot: string, deps: WatcherDeps):
     lastCommitMessages[workspaceRoot] = fs.readFileSync(file, 'utf8').trim();
   } catch { lastCommitMessages[workspaceRoot] = ''; }
 
-  const watcher = fs.watch(file, () => {
+  const subscription = watchGitFile(file, () => {
     if (commitDebounces[workspaceRoot]) clearTimeout(commitDebounces[workspaceRoot]);
 
     commitDebounces[workspaceRoot] = setTimeout(async () => {
@@ -161,9 +197,7 @@ function watchCommits(gitDir: string, workspaceRoot: string, deps: WatcherDeps):
     }, 1000); // 1s debounce
   });
 
-  deps.context.subscriptions.push({
-    dispose: () => watcher.close()
-  });
+  deps.context.subscriptions.push(subscription);
 }
 
 // ─── WATCHER 3: FILE SAVES ────────────────────────────────
@@ -336,9 +370,6 @@ async function generateSmartEpisodeName(branch: string, workspaceRoot?: string):
   try {
     const root = workspaceRoot || EpisodeStore.get().getActiveWorkspaceRoot();
     if (root) {
-      const { exec } = require('child_process');
-      const { promisify } = require('util');
-      const execAsync = promisify(exec);
       const { stdout } = await execAsync('git log -1 --pretty=%s', { cwd: root });
       const lastCommit = stdout.trim();
 

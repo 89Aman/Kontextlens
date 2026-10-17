@@ -101,7 +101,7 @@ export class StateTreeProvider implements vscode.TreeDataProvider<vscode.TreeIte
         const graph = GraphStore.get(root).getGraph();
         const graphItem = new vscode.TreeItem('Local Graph', vscode.TreeItemCollapsibleState.None);
         graphItem.description = `${graph.nodes.length} nodes · ${graph.edges.length} edges`;
-        graphItem.iconPath = new vscode.ThemeIcon('graph');
+        graphItem.iconPath = new vscode.ThemeIcon('symbol-structure');
         items.push(graphItem);
       } catch {}
     }
