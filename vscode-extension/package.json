@@ -1,12 +1,12 @@
 {
   "name": "contextlens-agent",
   "displayName": "ContextLens - AI Context Tracker",
-  "description": "AI-driven developer companion for capturing coding intent and context.",
+  "description": "100% Local-first AI developer context engine and persistent knowledge graph for VS Code.",
   "version": "1.2.0",
   "publisher": "Noventra-Labs",
   "author": {
     "name": "Aman Sharma",
-    "email": "Shasarita23@gmail.com"
+    "email": "aman@noventra.org.in"
   },
   "icon": "resources/icon.png",
   "license": "MIT",
@@ -25,8 +25,8 @@
   "keywords": [
     "ai",
     "context",
-    "vibecode",
-    "tracking",
+    "knowledge-graph",
+    "mcp",
     "developer-productivity"
   ],
   "activationEvents": [
@@ -36,22 +36,6 @@
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
-      {
-        "command": "contextlens.generatePrFromGraph",
-        "title": "ContextLens: Generate PR from Graph"
-      },
-      {
-        "command": "contextlens.installAgentRules",
-        "title": "ContextLens: Install Agent Memory Directives (.cursorrules / CLAUDE.md)"
-      },
-      {
-        "command": "contextlens.signIn",
-        "title": "ContextLens: Sign In"
-      },
-      {
-        "command": "contextlens.signOut",
-        "title": "ContextLens: Sign Out"
-      },
       {
         "command": "contextlens.newEpisode",
         "title": "ContextLens: New Episode"
@@ -63,47 +47,6 @@
       {
         "command": "contextlens.pauseCapture",
         "title": "ContextLens: Pause / Resume Capture"
-      },
-      {
-        "command": "contextlens.explainDiff",
-        "title": "ContextLens: Explain Diff"
-      },
-      {
-        "command": "contextlens.summarizeBranch",
-        "title": "ContextLens: Summarize Branch"
-      },
-      {
-        "command": "contextlens.openDashboard",
-        "title": "ContextLens: Open Dashboard",
-        "icon": "$(globe)"
-      },
-      {
-        "command": "contextlens.openDashboardEpisode",
-        "title": "ContextLens: Open Dashboard (Episode)"
-      },
-      {
-        "command": "contextlens.openDashboardBranch",
-        "title": "ContextLens: Open Dashboard (Branch)"
-      },
-      {
-        "command": "contextlens.logExternalCall",
-        "title": "ContextLens: Log External AI Call"
-      },
-      {
-        "command": "contextlens.configureProvider",
-        "title": "ContextLens: Configure AI Provider"
-      },
-      {
-        "command": "contextlens.copyMcpConfig",
-        "title": "ContextLens: Copy MCP Configuration"
-      },
-      {
-        "command": "contextlens.autoSetupMcp",
-        "title": "ContextLens: Auto-Setup MCP in AI Clients"
-      },
-      {
-        "command": "contextlens.reconnectProject",
-        "title": "ContextLens: Reconnect Project (Clear Cache)"
       }
     ],
     "viewsContainers": {
@@ -142,58 +85,12 @@
     "configuration": {
       "title": "ContextLens",
       "properties": {
-        "contextlens.localOnly": {
-          "type": "boolean",
-          "default": true,
-          "description": "Operate 100% locally without cloud backend or telemetry."
-        },
-        "contextlens.apiKey": {
-          "type": "string",
-          "default": "",
-          "description": "BYOK API key for LLM operations (e.g. Gemini or OpenAI key for PR generation)."
-        },
-        "contextlens.aiProvider": {
-          "type": "string",
-          "enum": [
-            "gemini",
-            "openai",
-            "none"
-          ],
-          "default": "gemini",
-          "description": "AI provider used for one-click PR generation from knowledge graph."
-        },
         "contextlens.enableShortcuts": {
           "type": "boolean",
           "default": true,
-          "description": "Enable global keyboard shortcuts for ContextLens commands (e.g. Ctrl+Alt+N for New Episode)."
-        },
-        "contextlens.apiUrl": {
-          "type": "string",
-          "default": "https://us-central1-contextlens-backend-001.cloudfunctions.net/api",
-          "description": "The base URL for the ContextLens backend API."
-        },
-        "contextlens.firebaseApiKey": {
-          "type": "string",
-          "default": "",
-          "description": "Firebase Web API key used for custom-token exchange and refresh. Injected at build time via FIREBASE_API_KEY env var; override here only for local development. Never edit in published builds."
-        },
-        "contextlens.tokenRefreshMinutes": {
-          "type": "number",
-          "default": 45,
-          "minimum": 5,
-          "maximum": 55,
-          "description": "How often (minutes) the extension proactively refreshes the Firebase ID token. Must be under the 60-minute token expiry."
+          "description": "Enable global keyboard shortcuts for ContextLens commands (Ctrl+Alt+N for New Episode, Ctrl+Alt+X for Close Episode)."
         }
       }
-    },
-    "menus": {
-      "view/title": [
-        {
-          "command": "contextlens.openDashboard",
-          "when": "view == contextlens.stateTree",
-          "group": "navigation"
-        }
-      ]
     }
   },
   "scripts": {

@@ -68,10 +68,15 @@ export class GitContext {
       try {
         const { stdout: branchOut } = await execAsync('git rev-parse --abbrev-ref HEAD', { cwd });
         branch = branchOut.trim();
-        const { stdout: diffOut } = await execAsync('git diff', { cwd });
+      } catch (e) {
+        console.error('Git branch execution failed', e);
+      }
+
+      try {
+        const { stdout: diffOut } = await execAsync('git diff', { cwd, maxBuffer: 1024 * 1024 * 5 });
         diff = diffOut.trim();
       } catch (e) {
-        console.error('Git execution failed', e);
+        console.error('Git diff execution failed', e);
       }
     }
 

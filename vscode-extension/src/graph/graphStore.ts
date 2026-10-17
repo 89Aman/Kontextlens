@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { Redaction } from '../redaction';
 
 /**
  * Represents allowable node types in the local-first context graph.
@@ -68,6 +69,8 @@ export class GraphStore {
   private static instances = new Map<string, GraphStore>();
   private graphPath: string;
   private graphDir: string;
+  private nodeMap = new Map<string, GraphNode>();
+  private edgeSet = new Set<string>();
   private graph: ProjectGraph = {
     version: '1.0.0',
     updatedAt: Date.now(),
@@ -84,9 +87,6 @@ export class GraphStore {
 
   /**
    * Retrieves or initializes the singleton GraphStore for a given workspace root.
-   *
-   * @param workspaceRoot - Path to the active workspace folder.
-   * @returns GraphStore instance for this workspace.
    */
   public static get(workspaceRoot: string): GraphStore {
     let instance = this.instances.get(workspaceRoot);
@@ -109,6 +109,14 @@ export class GraphStore {
       if (!fs.existsSync(this.graphDir)) {
         fs.mkdirSync(this.graphDir, { recursive: true });
       }
+
+      // Write .contextlens/.gitignore with '*' so .contextlens/ is strictly ignored
+      const innerGitignore = path.join(this.graphDir, '.gitignore');
+      if (!fs.existsSync(innerGitignore)) {
+        fs.writeFileSync(innerGitignore, '*\n', 'utf8');
+      }
+
+      // Also append to root .gitignore if present
       const gitignorePath = path.join(this.workspaceRoot, '.gitignore');
       if (fs.existsSync(gitignorePath)) {
         const content = fs.readFileSync(gitignorePath, 'utf8');
@@ -121,11 +129,24 @@ export class GraphStore {
     }
   }
 
+  private rebuildIndexes(): void {
+    this.nodeMap.clear();
+    for (const node of this.graph.nodes) {
+      this.nodeMap.set(node.id, node);
+    }
+    this.edgeSet.clear();
+    for (const edge of this.graph.edges) {
+      this.edgeSet.add(`${edge.source}::${edge.target}::${edge.relation}`);
+    }
+  }
+
   public load(): ProjectGraph {
     try {
       if (fs.existsSync(this.graphPath)) {
         const raw = fs.readFileSync(this.graphPath, 'utf8');
         this.graph = JSON.parse(raw);
+        if (!Array.isArray(this.graph.nodes)) this.graph.nodes = [];
+        if (!Array.isArray(this.graph.edges)) this.graph.edges = [];
       } else {
         this.save();
       }
@@ -133,6 +154,7 @@ export class GraphStore {
       console.error('[ContextLens] Error loading graph.json, resetting empty graph:', err);
       this.graph = { version: '1.0.0', updatedAt: Date.now(), nodes: [], edges: [] };
     }
+    this.rebuildIndexes();
     return this.graph;
   }
 
@@ -148,16 +170,46 @@ export class GraphStore {
     }
   }
 
+  /**
+   * Deeply redact string values in metadata object.
+   */
+  private redactMetadata(meta?: Record<string, any>): Record<string, any> | undefined {
+    if (!meta) return undefined;
+    const sanitized: Record<string, any> = {};
+    for (const [k, v] of Object.entries(meta)) {
+      if (typeof v === 'string') {
+        sanitized[k] = Redaction.redact(v);
+      } else if (Array.isArray(v)) {
+        sanitized[k] = v.map(item => (typeof item === 'string' ? Redaction.redact(item) : item));
+      } else if (v && typeof v === 'object') {
+        sanitized[k] = this.redactMetadata(v);
+      } else {
+        sanitized[k] = v;
+      }
+    }
+    return sanitized;
+  }
+
   public addNode(node: GraphNode): void {
-    const existingIndex = this.graph.nodes.findIndex(n => n.id === node.id);
-    if (existingIndex >= 0) {
-      this.graph.nodes[existingIndex] = {
-        ...this.graph.nodes[existingIndex],
-        ...node,
-        metadata: { ...this.graph.nodes[existingIndex].metadata, ...node.metadata }
+    const sanitizedNode: GraphNode = {
+      ...node,
+      label: Redaction.redact(node.label || ''),
+      metadata: this.redactMetadata(node.metadata)
+    };
+
+    const existing = this.nodeMap.get(sanitizedNode.id);
+    if (existing) {
+      const merged: GraphNode = {
+        ...existing,
+        ...sanitizedNode,
+        metadata: { ...existing.metadata, ...sanitizedNode.metadata }
       };
+      this.nodeMap.set(sanitizedNode.id, merged);
+      const idx = this.graph.nodes.findIndex(n => n.id === sanitizedNode.id);
+      if (idx >= 0) this.graph.nodes[idx] = merged;
     } else {
-      this.graph.nodes.push(node);
+      this.nodeMap.set(sanitizedNode.id, sanitizedNode);
+      this.graph.nodes.push(sanitizedNode);
     }
   }
 
@@ -168,10 +220,9 @@ export class GraphStore {
   }
 
   public addEdge(edge: GraphEdge): void {
-    const exists = this.graph.edges.some(
-      e => e.source === edge.source && e.target === edge.target && e.relation === edge.relation
-    );
-    if (!exists) {
+    const key = `${edge.source}::${edge.target}::${edge.relation}`;
+    if (!this.edgeSet.has(key)) {
+      this.edgeSet.add(key);
       this.graph.edges.push(edge);
     }
   }
@@ -187,7 +238,9 @@ export class GraphStore {
   }
 
   public getEpisodeSubgraph(episodeId: string): { nodes: GraphNode[]; edges: GraphEdge[] } {
-    const episodeEdges = this.graph.edges.filter(e => e.sourceEpisode === episodeId || e.source === episodeId || e.target === episodeId);
+    const episodeEdges = this.graph.edges.filter(
+      e => e.sourceEpisode === episodeId || e.source === episodeId || e.target === episodeId
+    );
     const nodeIds = new Set<string>();
     nodeIds.add(episodeId);
 
@@ -205,12 +258,15 @@ export class GraphStore {
 
   public logDecision(label: string, episodeId?: string, metadata?: Record<string, any>): GraphNode {
     const id = `decision_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const sanitizedLabel = Redaction.redact(label || '');
+    const sanitizedMetadata = this.redactMetadata(metadata);
+
     const node: GraphNode = {
       id,
-      label,
+      label: sanitizedLabel,
       type: 'decision',
       sourceEpisode: episodeId,
-      metadata,
+      metadata: sanitizedMetadata,
       timestamp: Date.now()
     };
     this.addNode(node);
@@ -270,6 +326,7 @@ export class GraphStore {
         e => !symbolIds.has(e.source) && !symbolIds.has(e.target)
       );
 
+      this.rebuildIndexes();
       this.save();
       return { prunedSymbols: symbolsToArchive.length };
     } catch (err) {
