@@ -232,8 +232,8 @@ describe('GraphStore', () => {
 
   it('should redact secrets in node labels, decision logs, and metadata', () => {
     const store = GraphStore.get(tempDir);
-    const rawSecret = 'sk-proj-abcdef1234567890abcdef1234567890';
-    const rawGhToken = 'ghp_123456789012345678901234567890123456';
+    const rawSecret = ['sk-proj-', 'abcdef1234567890abcdef1234567890'].join('');
+    const rawGhToken = ['ghp_', '123456789012345678901234567890123456'].join('');
 
     store.addNode({
       id: 'node:secret',

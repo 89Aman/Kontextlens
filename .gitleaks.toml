@@ -1,0 +1,8 @@
+[allowlist]
+description = "Allowlist test files containing mock secret patterns for redaction tests"
+paths = [
+  '''vscode-extension/test/.*''',
+]
+commits = [
+  "7045ea9a2d615f8c438fba7bb3fadf52559f6f7d"
+]

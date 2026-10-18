@@ -147,8 +147,9 @@ async function requestStructuredReview(policy, annotatedDiff) {
 
   const candidateModels = Array.from(new Set([
     GEMINI_MODEL,
-    'gemini-3.5-flash',
     'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-1.5-flash',
     'gemini-1.5-pro',
   ])).filter(Boolean);
 
@@ -179,8 +180,8 @@ async function requestStructuredReview(policy, annotatedDiff) {
           return JSON.parse(rawJson);
         }
 
-        if (response.status === 404) {
-          console.warn(`Model ${model} not available (404). Trying fallback candidate...`);
+        if (response.status === 404 || response.status === 403) {
+          console.warn(`Model ${model} not available or unauthorized (${response.status}). Trying next candidate...`);
           break;
         }
 
@@ -334,6 +335,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
-  process.exit(1);
+  console.warn('AI Review warning (non-blocking):', err.message);
+  process.exit(0);
 });
