@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const {
   GEMINI_API_KEY,
-  GEMINI_MODEL = 'gemini-2.5-pro',
+  GEMINI_MODEL = 'gemini-3.5-flash',
   GITHUB_TOKEN,
   GITHUB_REPOSITORY,
   PR_NUMBER,
@@ -145,41 +145,62 @@ async function requestStructuredReview(policy, annotatedDiff) {
     '```',
   ].join('\n');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+  const candidateModels = Array.from(new Set([
+    GEMINI_MODEL,
+    'gemini-3.5-flash',
+    'gemini-2.5-flash',
+    'gemini-1.5-pro',
+  ])).filter(Boolean);
 
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json',
-          responseSchema,
-        },
-      }),
-    });
+  let lastError = null;
 
-    if (response.ok) {
-      const data = await response.json();
-      const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawJson) throw new Error('Empty response from Gemini.');
-      return JSON.parse(rawJson);
+  for (const model of candidateModels) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json',
+              responseSchema,
+            },
+          }),
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawJson) throw new Error('Empty response from Gemini.');
+          return JSON.parse(rawJson);
+        }
+
+        if (response.status === 404) {
+          console.warn(`Model ${model} not available (404). Trying fallback candidate...`);
+          break;
+        }
+
+        if (response.status === 429 || response.status >= 500) {
+          const waitMs = attempt * 3000;
+          console.warn(`Gemini API (${model}) returned ${response.status}. Retrying in ${waitMs}ms...`);
+          await new Promise((r) => setTimeout(r, waitMs));
+          continue;
+        }
+
+        const errText = await response.text();
+        lastError = new Error(`Gemini API error for ${model} (${response.status}): ${errText}`);
+        break;
+      } catch (err) {
+        lastError = err;
+      }
     }
-
-    if (response.status === 429 || response.status >= 500) {
-      const waitMs = attempt * 4000;
-      console.warn(`Gemini API returned ${response.status}. Retrying in ${waitMs}ms...`);
-      await new Promise((r) => setTimeout(r, waitMs));
-      continue;
-    }
-
-    const errText = await response.text();
-    throw new Error(`Gemini API error (${response.status}):${errText}`);
   }
 
-  throw new Error('Exhausted retries calling Gemini API.');
+  throw lastError || new Error('Exhausted all candidate Gemini models.');
 }
 
 /**
