@@ -30,8 +30,7 @@
 - [ ] Unit tests pass (`npm test`)
 - [ ] Webpack builds (`npx webpack --mode none`)
 - [ ] TypeScript compiles (`npx tsc --noEmit`)
-- [ ] Manual testing in VS Code
-- [ ] MCP bridge tested with AI client
+- [ ] Local knowledge graph & episode flow tested in VS Code
 
 ## Checklist
 

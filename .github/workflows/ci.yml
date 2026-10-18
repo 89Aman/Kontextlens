@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   extension:
-    name: Extension typecheck, unit tests & build
+    name: Extension typecheck, lint, unit tests & build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,13 +30,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint
+        working-directory: vscode-extension
+        run: npm run lint
+
       - name: Typecheck
         working-directory: vscode-extension
         run: |
           npx tsc --noEmit -p tsconfig.json
           npx tsc --noEmit -p tsconfig.test.json
 
-      - name: MCP unit tests & code coverage
+      - name: Knowledge graph & episode unit tests (c8 coverage)
         run: npm run test:coverage
 
       - name: Upload coverage report
@@ -52,21 +56,6 @@ jobs:
 
       - name: Verify VSIX packaging
         run: npm run package:vsix
-
-  bridge-smoke:
-    name: MCP bridge startup smoke test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20.x
-
-      - name: Initialize JSON-RPC handshake
-        run: |
-          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | \
-            timeout 10 node vscode-extension/mcp-bridge.js | grep -q '"id":1'
 
   secret-scan:
     name: Secret scanning (gitleaks)
