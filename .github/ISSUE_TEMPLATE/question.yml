@@ -22,9 +22,9 @@ body:
     attributes:
       label: Topic
       options:
-        - Installation / Setup
-        - MCP Configuration
-        - Tool Usage
+        - Installation & Setup
+        - Local Knowledge Graph
+        - Episode Tracking
         - Architecture
         - Contributing
         - Other

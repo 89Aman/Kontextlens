@@ -28,18 +28,9 @@
 <!-- How was this tested? -->
 
 - [ ] Unit tests pass (`npm test`)
-- [ ] Webpack builds (`npx webpack --mode none`)
+- [ ] Webpack builds (`npm run compile`)
 - [ ] TypeScript compiles (`npx tsc --noEmit`)
 - [ ] Local knowledge graph & episode flow tested in VS Code
-
-## Checklist
-
-- [ ] My code follows the project's coding standards
-- [ ] I have added/updated documentation as needed
-- [ ] I have added tests for new functionality
-- [ ] All existing tests still pass
-- [ ] My commit messages follow conventional commits
-- [ ] I have updated the CHANGELOG.md if applicable
 
 ## Screenshots / Recordings
 

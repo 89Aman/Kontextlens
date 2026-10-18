@@ -52,10 +52,9 @@ body:
       description: Which part of ContextLens is affected?
       options:
         - VS Code Extension
-        - MCP Bridge
-        - MCP Tools
-        - Dashboard
-        - Backend
+        - Knowledge Graph (.contextlens)
+        - Watchers & Extraction
+        - Status Bar & State Tree
         - Documentation
     validations:
       required: true
@@ -91,5 +90,5 @@ body:
     id: logs
     attributes:
       label: Relevant Logs
-      description: Paste any relevant log output (ContextLens output channel, MCP bridge stderr).
+      description: Paste any relevant log output (ContextLens output channel).
       render: shell
