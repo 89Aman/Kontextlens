@@ -3,6 +3,8 @@
 out/**
 src/**
 test/**
+coverage/**
+.c8_output/**
 .gitignore
 .mocharc.json
 tsconfig*.json

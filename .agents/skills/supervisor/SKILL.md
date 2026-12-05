@@ -52,6 +52,10 @@ The supervisor does not guess or act blindly. It delegates specialized strategic
   - Making high-stakes, irreversible, or architectural decisions.
   - Evaluating user impact, business viability, security implications, or ethical risks.
   - An executive chairman verdict is needed before proceeding to heavy code execution.
+- **Invoke `/vibe-killer`** when:
+  - Auditing or preparing web applications, landing pages, or public documentation for production launch.
+  - Resolving discoverability issues, failed Core Web Vitals, crawl blockers, or Google Search Console indexing failures.
+  - Purging sloppy "vibe-coded" flaws (missing meta tags, broken links, absent sitemap/robots.txt, schema markup, or layout shifts).
 
 ---
 

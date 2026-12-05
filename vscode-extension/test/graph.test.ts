@@ -99,6 +99,29 @@ export function encrypt() {}
     const decNode = decisions.find(d => d.label.includes('DECISION:'));
     if (!whyNode || !decNode) throw new Error('Missing specific intent comment decisions');
   });
+
+  it('should generate deterministic decision IDs for identical comments and commits', () => {
+    const code = `// DECISION: Cache database connection pool`;
+    const res1 = Pass1Extractor.extractFromFileSave('src/db.ts', code, 'ep_1');
+    const res2 = Pass1Extractor.extractFromFileSave('src/db.ts', code, 'ep_2');
+
+    const dec1 = res1.nodes.find(n => n.type === 'decision');
+    const dec2 = res2.nodes.find(n => n.type === 'decision');
+    if (!dec1 || !dec2) throw new Error('Missing decisions');
+    if (dec1.id !== dec2.id) {
+      throw new Error(`Decision IDs should be deterministic: ${dec1.id} vs ${dec2.id}`);
+    }
+
+    const commitMsg = 'feat: add pool\n\nDECISION: Pool size 20';
+    const c1 = Pass1Extractor.extractFromCommit(commitMsg, ['src/db.ts'], 'ep_1');
+    const c2 = Pass1Extractor.extractFromCommit(commitMsg, ['src/db.ts'], 'ep_2');
+    const cdec1 = c1.nodes.find(n => n.type === 'decision');
+    const cdec2 = c2.nodes.find(n => n.type === 'decision');
+    if (!cdec1 || !cdec2) throw new Error('Missing commit decisions');
+    if (cdec1.id !== cdec2.id) {
+      throw new Error(`Commit decision IDs should be deterministic: ${cdec1.id} vs ${cdec2.id}`);
+    }
+  });
 });
 
 describe('GraphStore', () => {
@@ -193,5 +216,84 @@ describe('GraphStore', () => {
     if (!fs.existsSync(archiveFile)) throw new Error('Archive file was not created');
     const archiveData = JSON.parse(fs.readFileSync(archiveFile, 'utf8'));
     if (archiveData.nodes.length !== 2) throw new Error(`Archive should contain 2 symbol nodes, got ${archiveData.nodes.length}`);
+  });
+
+  it('should automatically create .gitignore containing * in .contextlens directory', () => {
+    GraphStore.get(tempDir);
+    const gitignorePath = path.join(tempDir, '.contextlens', '.gitignore');
+    if (!fs.existsSync(gitignorePath)) {
+      throw new Error('.gitignore was not created in .contextlens');
+    }
+    const content = fs.readFileSync(gitignorePath, 'utf8').trim();
+    if (content !== '*') {
+      throw new Error(`Expected '*' in .gitignore, got '${content}'`);
+    }
+  });
+
+  it('should redact secrets in node labels, decision logs, and metadata', () => {
+    const store = GraphStore.get(tempDir);
+    const rawSecret = ['sk-proj-', 'abcdef1234567890abcdef1234567890'].join('');
+    const rawGhToken = ['ghp_', '123456789012345678901234567890123456'].join('');
+
+    store.addNode({
+      id: 'node:secret',
+      label: `Deploy with key ${rawSecret}`,
+      type: 'decision',
+      timestamp: Date.now(),
+      metadata: { secretToken: rawGhToken, normalField: 'ok' }
+    });
+
+    const node = store.getGraph().nodes.find(n => n.id === 'node:secret');
+    if (!node) throw new Error('Node not found');
+
+    if (node.label.includes(rawSecret)) {
+      throw new Error('Raw OpenAI secret was not redacted from node label');
+    }
+    if (!node.label.includes('[REDACTED_API_KEY]')) {
+      throw new Error('Label missing [REDACTED_API_KEY]');
+    }
+    if (JSON.stringify(node.metadata).includes(rawGhToken)) {
+      throw new Error('Raw GitHub token was not redacted from metadata');
+    }
+    if (!JSON.stringify(node.metadata).includes('[REDACTED_GITHUB_TOKEN]')) {
+      throw new Error('Metadata missing [REDACTED_GITHUB_TOKEN]');
+    }
+
+    const decision = store.logDecision(`Applied fix with ${rawSecret}`, 'ep_test', {
+      key: rawGhToken
+    });
+    if (decision.label.includes(rawSecret) || JSON.stringify(decision.metadata).includes(rawGhToken)) {
+      throw new Error('Raw secret was not redacted from logDecision');
+    }
+  });
+
+  it('should deduplicate nodes and edges using fast lookup', () => {
+    const store = GraphStore.get(tempDir);
+    const nodeDef = { id: 'file:test.ts', label: 'test.ts', type: 'file' as const, timestamp: Date.now() };
+
+    store.addNode(nodeDef);
+    store.addNode(nodeDef);
+
+    const graph = store.getGraph();
+    const matchingNodes = graph.nodes.filter(n => n.id === 'file:test.ts');
+    if (matchingNodes.length !== 1) {
+      throw new Error(`Expected 1 node after duplicate add, got ${matchingNodes.length}`);
+    }
+
+    const edgeDef = {
+      source: 'file:test.ts',
+      target: 'file:other.ts',
+      relation: 'imports' as const,
+      confidence: 'EXTRACTED' as const,
+      confidenceScore: 1.0
+    };
+
+    store.addEdge(edgeDef);
+    store.addEdge(edgeDef);
+
+    const matchingEdges = graph.edges.filter(e => e.source === 'file:test.ts' && e.target === 'file:other.ts');
+    if (matchingEdges.length !== 1) {
+      throw new Error(`Expected 1 edge after duplicate add, got ${matchingEdges.length}`);
+    }
   });
 });

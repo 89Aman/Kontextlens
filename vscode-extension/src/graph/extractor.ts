@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { createHash } from 'crypto';
 import { GraphNode, GraphEdge } from './graphStore';
 
 export interface ExtractorResult {
@@ -19,52 +20,42 @@ export class Pass1Extractor {
       case '.tsx':
       case '.js':
       case '.jsx': {
-        // Functions: function foo( or export function foo(
         const fnMatches = content.matchAll(/(?:export\s+)?(?:async\s+)?function\s+([a-zA-Z0-9_$]+)\s*\(/g);
         for (const m of fnMatches) if (m[1]) symbols.add(m[1]);
 
-        // Arrow / assigned functions: const foo = (...) => or const foo = function
         const arrowMatches = content.matchAll(/(?:export\s+)?(?:const|let|var)\s+([a-zA-Z0-9_$]+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[a-zA-Z0-9_$]+)\s*=>/g);
         for (const m of arrowMatches) if (m[1]) symbols.add(m[1]);
 
-        // Classes: class Foo
         const classMatches = content.matchAll(/(?:export\s+)?class\s+([a-zA-Z0-9_$]+)/g);
         for (const m of classMatches) if (m[1]) symbols.add(m[1]);
 
-        // Interfaces / Types: interface Foo or type Foo
         const typeMatches = content.matchAll(/(?:export\s+)?(?:interface|type)\s+([a-zA-Z0-9_$]+)/g);
         for (const m of typeMatches) if (m[1]) symbols.add(m[1]);
         break;
       }
 
       case '.py': {
-        // def foo( or async def foo(
         const pyFnMatches = content.matchAll(/(?:async\s+)?def\s+([a-zA-Z0-9_]+)\s*\(/g);
         for (const m of pyFnMatches) if (m[1]) symbols.add(m[1]);
 
-        // class Foo:
         const pyClassMatches = content.matchAll(/class\s+([a-zA-Z0-9_]+)(?:\([^)]*\))?:/g);
         for (const m of pyClassMatches) if (m[1]) symbols.add(m[1]);
         break;
       }
 
       case '.go': {
-        // func Foo( or func (r *Receiver) Foo(
         const goFnMatches = content.matchAll(/func\s+(?:\([^)]*\)\s+)?([a-zA-Z0-9_]+)\s*\(/g);
         for (const m of goFnMatches) if (m[1]) symbols.add(m[1]);
 
-        // type Foo struct/interface
         const goTypeMatches = content.matchAll(/type\s+([a-zA-Z0-9_]+)\s+(?:struct|interface)/g);
         for (const m of goTypeMatches) if (m[1]) symbols.add(m[1]);
         break;
       }
 
       case '.rs': {
-        // fn foo( or pub fn foo(
         const rsFnMatches = content.matchAll(/(?:pub\s+)?(?:async\s+)?fn\s+([a-zA-Z0-9_]+)\s*\(/g);
         for (const m of rsFnMatches) if (m[1]) symbols.add(m[1]);
 
-        // struct Foo or enum Foo
         const rsTypeMatches = content.matchAll(/(?:pub\s+)?(?:struct|enum|trait)\s+([a-zA-Z0-9_]+)/g);
         for (const m of rsTypeMatches) if (m[1]) symbols.add(m[1]);
         break;
@@ -72,7 +63,6 @@ export class Pass1Extractor {
 
       case '.java':
       case '.cs': {
-        // public void foo( or private async Task foo(
         const oopFnMatches = content.matchAll(/(?:public|protected|private|static|\s)+[\w<>\[\]]+\s+([a-zA-Z0-9_]+)\s*\([^)]*\)\s*\{/g);
         for (const m of oopFnMatches) {
           if (m[1] && !['if', 'for', 'while', 'switch', 'catch'].includes(m[1])) {
@@ -162,10 +152,15 @@ export class Pass1Extractor {
       });
     }
 
-    // Extract intent comments as decisions
+    // Extract intent comments as deterministic decisions using content hash
     const intentComments = this.extractIntentComments(fileContent);
     for (const comment of intentComments) {
-      const decisionId = `decision:comment_${now}_${Math.random().toString(36).slice(2, 6)}`;
+      const hash = createHash('md5')
+        .update(`${relativeFilePath}::${comment.tag}::${comment.text}`)
+        .digest('hex')
+        .slice(0, 10);
+      const decisionId = `decision:comment_${hash}`;
+
       nodes.push({
         id: decisionId,
         label: `${comment.tag}: ${comment.text}`,
@@ -210,7 +205,12 @@ export class Pass1Extractor {
     const lines = commitMessage.split('\n').map(l => l.trim()).filter(l => !l.startsWith('#'));
     const subject = lines[0] || 'Commit';
 
-    const commitId = `commit:${now}_${Math.random().toString(36).slice(2, 6)}`;
+    const commitHash = createHash('md5')
+      .update(`${subject}:${commitMessage.trim()}`)
+      .digest('hex')
+      .slice(0, 12);
+    const commitId = `commit:${commitHash}`;
+
     nodes.push({
       id: commitId,
       label: subject.slice(0, 80),
@@ -243,13 +243,17 @@ export class Pass1Extractor {
       });
     }
 
-    // Extract body paragraph as a decision if present
     if (lines.length > 1) {
       const bodyLines = lines.slice(1).filter(l => l.length > 0);
       if (bodyLines.length > 0) {
         const bodyText = bodyLines.join(' ');
         if (bodyText.length > 5) {
-          const decisionId = `decision:commit_${now}_${Math.random().toString(36).slice(2, 6)}`;
+          const bodyHash = createHash('md5')
+            .update(`${subject}::${bodyText}`)
+            .digest('hex')
+            .slice(0, 10);
+          const decisionId = `decision:commit_${bodyHash}`;
+
           nodes.push({
             id: decisionId,
             label: bodyText.slice(0, 100),

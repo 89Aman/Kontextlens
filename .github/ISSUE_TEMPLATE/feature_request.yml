@@ -38,11 +38,10 @@ body:
       description: Which part of ContextLens is this for?
       options:
         - VS Code Extension
-        - MCP Tools
-        - MCP Resources
-        - MCP Prompts
-        - Dashboard
-        - CLI
+        - Knowledge Graph (.contextlens)
+        - Watchers & Symbol Extraction
+        - Decision & Intent Tracking
+        - UI & Status Bar
         - Documentation
         - Other
 
