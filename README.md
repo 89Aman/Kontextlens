@@ -3,7 +3,7 @@
 Local context engine, two-tier knowledge graph, and governed MCP server. Awarded 3rd Place at the SSTC Hackathon.
 
 - Repository: `https://github.com/89Aman/KontextLens`
-- Live MCP Server (Cloud Run, `resume-projects-518411`, `us-central1`): `https://kontextlens-mcp-119843999905.us-central1.run.app`
+- Live MCP Server (Cloud Run, `us-central1`): `https://kontextlens-mcp-119843999905.us-central1.run.app`
 - License: MIT
 
 ## Architecture
@@ -27,36 +27,6 @@ Local context engine, two-tier knowledge graph, and governed MCP server. Awarded
    - Evaluates the MCP server in-process via FastAPI `TestClient` and writes `artifacts/eval_report.json`.
    - Measures `tool_selection_accuracy`, `sql_correctness`, `citation_grounding`, and `p95_latency_ms`.
 
-## Local Usage
+## VS Code Commands
 
-### Governed MCP Server & Eval Harness
-
-```powershell
-uv venv
-uv pip install --python .venv\Scripts\python.exe -r requirements.txt
-.venv\Scripts\python.exe -m pytest tests/test_mcp_and_eval.py -q
-.venv\Scripts\python.exe -m eval.run_eval
-.venv\Scripts\uvicorn.exe mcp_server.app:app --host 0.0.0.0 --port 8080
-```
-
-### VS Code Extension
-
-```powershell
-npm test
-npm run compile
-npm run package:vsix
-```
-
-VS Code commands: `contextlens.newEpisode` (`Ctrl+Alt+N`), `contextlens.closeEpisode` (`Ctrl+Alt+X`), `contextlens.pauseCapture`, and `contextlens.statusBarAction`.
-
-## Cloud Run Deployment
-
-```powershell
-gcloud run deploy kontextlens-mcp `
-  --source . `
-  --region=us-central1 `
-  --project=resume-projects-518411 `
-  --allow-unauthenticated `
-  --set-env-vars=GOOGLE_CLOUD_PROJECT=resume-projects-518411 `
-  --quiet
-```
+`contextlens.newEpisode`, `contextlens.closeEpisode`, `contextlens.pauseCapture`, and `contextlens.statusBarAction`.
